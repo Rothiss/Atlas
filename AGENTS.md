@@ -48,3 +48,12 @@ Servers: `OCTO` (OctoWow, inherits TURTLE + TURTLE1 content unless `=`-strict), 
 ## Git
 
 Local default branch is `master`, which is identical to `origin/main` (remote HEAD). Keep working on `master`.
+
+## Git policy
+
+Personal-use fork — no upstream pull requests. Never run `git commit`, `git push`,
+`git pull`, `git merge`, or `git rebase`; only read-only commands (`git diff`,
+`git status`, `git log`, `git show`). Upstream sync is handled by the CI
+`rothiss-sync.yml` (rebase + Discord alert on conflict); leave committing/pushing
+to the maintainer.
+

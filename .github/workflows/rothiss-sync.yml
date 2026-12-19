@@ -14,18 +14,40 @@ jobs:
     steps:
       - name: Checkout target repo
         uses: actions/checkout@v4
-
-      - name: Sync upstream changes
-        id: sync
-        uses: aormsby/Fork-Sync-With-Upstream-action@v3.4.3
         with:
-          target_sync_branch: master
-          target_repo_token: ${{ secrets.GITHUB_TOKEN }}
-          upstream_sync_repo: byCFM2/Atlas-CFM
-          upstream_sync_branch: main
+          fetch-depth: 0
+          ref: master
+
+      - name: Rebase onto upstream
+        id: sync
+        env:
+          UPSTREAM_REPO: byCFM2/Atlas-CFM
+          UPSTREAM_BRANCH: main
+          TARGET_BRANCH: master
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+
+          git fetch --quiet "https://github.com/${UPSTREAM_REPO}.git" \
+            "${UPSTREAM_BRANCH}:refs/remotes/upstream/${UPSTREAM_BRANCH}"
+          UP="refs/remotes/upstream/${UPSTREAM_BRANCH}"
+
+          if [ "$(git rev-list --count HEAD..$UP)" -eq 0 ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Up to date; nothing to do."
+            exit 0
+          fi
+
+          git rebase "$UP"
+
+          git push --force origin "HEAD:${TARGET_BRANCH}"
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "Rebased onto upstream and pushed."
 
       - name: Notify Discord
-        if: always() && (steps.sync.outputs.has_new_commits == 'true' || failure())
+        if: always() && (steps.sync.outputs.changed == 'true' || failure())
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
@@ -35,13 +57,13 @@ jobs:
           fi
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [ "${{ job.status }}" = "success" ]; then
-            TITLE="✅ Atlas fork synced"
+            TITLE="✅ Atlas fork rebased"
             COLOR=3066993
-            DESC="New commits from \`byCFM2/Atlas-CFM\` were merged into the fork."
+            DESC="New commits from \`byCFM2/Atlas-CFM\` were rebased into the fork."
           else
             TITLE="❌ Atlas fork sync failed"
             COLOR=15158332
-            DESC="The scheduled sync failed. Check the run for details."
+            DESC="The scheduled sync failed (likely a rebase conflict). Check the run for details."
           fi
           curl -sS -o /dev/null -X POST "$DISCORD_WEBHOOK" \
             -H "Content-Type: application/json" \
