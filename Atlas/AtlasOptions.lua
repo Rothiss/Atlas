@@ -185,6 +185,31 @@ function Atlas.OptionsPfUIOnClick()
 end
 
 ---
+--- Handles toggle of the update check (version broadcast/listen) option
+--- Starts or stops the version check and hides the update marker when disabled.
+--- @return nil
+--- @usage Called when user clicks the "Check for Updates" checkbox
+---
+function Atlas.OptionUpdateCheckOnClick()
+    AtlasOptions.UpdateCheck = not AtlasOptions.UpdateCheck
+    if AtlasOptionUpdateCheck then
+        AtlasOptionUpdateCheck:SetChecked(AtlasOptions.UpdateCheck)
+    end
+
+    if AtlasOptions.UpdateCheck then
+        if Atlas.VersionCheck and Atlas.VersionCheck.start then
+            Atlas.VersionCheck.start()
+        end
+    else
+        if Atlas.VersionCheck and Atlas.VersionCheck.stop then
+            Atlas.VersionCheck.stop()
+        end
+        local marker = _G["AtlasUpdateMarker"]
+        if marker then marker:Hide() end
+    end
+end
+
+---
 --- Toggles map markers display
 --- Enables or disables icons on the World Map
 --- @return nil
@@ -232,6 +257,7 @@ function Atlas.OptionsInit()
         }
     end
     if AtlasOptions.ProfessionInfo == nil then AtlasOptions.ProfessionInfo = false end
+    if AtlasOptions.UpdateCheck == nil then AtlasOptions.UpdateCheck = true end
 
     if AtlasOptions.QuestWithAtlas then
         Atlas.Quest.UI_Main.Frame:Show()
@@ -251,6 +277,7 @@ function Atlas.OptionsInit()
     if AtlasOptionAcronyms then AtlasOptionAcronyms:SetChecked(AtlasOptions.AtlasAcronyms) end
     if AtlasOptionClamped then AtlasOptionClamped:SetChecked(AtlasOptions.AtlasClamped) end
     if AtlasOptionCursorCoords then AtlasOptionCursorCoords:SetChecked(AtlasOptions.AtlasCursorCoords) end
+    if AtlasOptionUpdateCheck then AtlasOptionUpdateCheck:SetChecked(AtlasOptions.UpdateCheck) end
 
     -- pfUI option (only show if pfUI is loaded)
     if IsAddOnLoaded("pfUI") and AtlasOptionPfUI then
@@ -432,7 +459,8 @@ function Atlas.OptionDefaultSettings()
         },
         TooltipShowID = true,
         TooltipShowIcon = true,
-        pfUIEnabled = true
+        pfUIEnabled = true,
+        UpdateCheck = true
     }
     AtlasCharDB.PartialMatching = true
     AtlasCharDB["QuickLooks"] = {}

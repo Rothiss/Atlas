@@ -188,6 +188,13 @@ do
                 Atlas.OptionsPfUIOnClick()
             end
         },
+        {
+            name = "AtlasOptionUpdateCheck",
+            text = L["Check for Updates"],
+            script = function()
+                Atlas.OptionUpdateCheckOnClick()
+            end
+        },
     }
 
     for i, config in ipairs(atlasCheckboxes) do

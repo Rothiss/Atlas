@@ -363,6 +363,7 @@ Atlas.Localization:RegisterNamespace("UI", "enUS", {
     ["Version: %s"] = true,
     ["Version check sent to %s"] = true,
     ["NewVersionAvailableFmt"] = "|cffff0000New version available!|r |cff00ff00Download here:|r %s",
+    ["Check for Updates"] = true,
     [" |cffA52A2Aloaded."] = true,
     ["NoticeText"] = "If you find anything missing, please report it at:|r",
     ["NoticeLink"] = "https://github.com/Rothiss/Atlas/issues/|r",

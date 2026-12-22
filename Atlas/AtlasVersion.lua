@@ -102,6 +102,34 @@ function VC.publishVersion()
 end
 
 ---
+--- Returns whether the version check is enabled.
+--- Defaults to enabled when the option is unset (e.g. before saved vars load).
+--- @return boolean True if the update check is enabled
+function VC.isEnabled()
+  return not AtlasOptions or AtlasOptions.UpdateCheck ~= false
+end
+
+---
+--- Stops broadcasting and listening for version messages.
+--- Used when the option is disabled and after detecting a newer version.
+--- @return nil
+function VC.stop()
+  AtlasVersionFrame:UnregisterEvent('CHAT_MSG_CHANNEL')
+  VC.nextPublishAt = nil
+  VC.joinAt = nil
+end
+
+---
+--- Starts (or re-arms) broadcasting and listening for version messages.
+--- @return nil
+function VC.start()
+  AtlasVersionFrame:RegisterEvent('CHAT_MSG_CHANNEL')
+  VC.publishAttempts = 0
+  VC.joinAt = GetTime() + 5
+  VC.resetPublishDelay()
+end
+
+---
 --- Compares a remote version against the local version.
 --- Stops publishing and notifies the user if remote > local. Show update marker.
 --- @param remoteVersion number Remote version encoded as major*1000+minor
@@ -110,9 +138,7 @@ local function checkRemoteVersion(remoteVersion)
   if not remoteVersion then return end
   local localVersionNum = VC.getVersionNumber()
   if tonumber(remoteVersion) > localVersionNum then
-    VC.nextPublishAt = nil                                   -- Stop publishing
-    AtlasVersionFrame:UnregisterEvent("CHAT_MSG_CHANNEL") -- Stop listening for version messages
-    AtlasVersionFrame:SetScript('OnUpdate', nil)          -- Stop periodic broadcasts
+    VC.stop() -- Stop broadcasting and listening
     PrintA(format(L["NewVersionAvailableFmt"], Colors.RED .. L["Link"]))
     Atlas.UpdateMarkerRefresh()
   end
@@ -127,12 +153,12 @@ verFrame:RegisterEvent('CHAT_MSG_CHANNEL')
 --- Listens for `PLAYER_ENTERING_WORLD` to schedule join/publish
 --- and `CHAT_MSG_CHANNEL` to process incoming version messages.
 --- @return nil
-verFrame:SetScript('OnEvent', function()
+local function onVersionEvent()
   if event == 'PLAYER_ENTERING_WORLD' then
-    VC.publishAttempts = 0
-    VC.joinAt = GetTime() + 5
-    VC.resetPublishDelay()
+    if not VC.isEnabled() then return end
+    VC.start()
   elseif event == 'CHAT_MSG_CHANNEL' and arg2 ~= UnitName('player') then
+    if not VC.isEnabled() then return end
     -- Cheap prefix guard: skip all parsing for unrelated channel messages
     local abbrevPrefix = VC.abbrev .. ':'
     if arg1 and string.sub(arg1, 1, string.len(abbrevPrefix)) == abbrevPrefix then
@@ -146,13 +172,14 @@ verFrame:SetScript('OnEvent', function()
       end
     end
   end
-end)
+end
 
 ---
 --- Periodic ticker to join the channel and publish our version.
 --- Executes once per second; handles deferred join and publish cadence.
 --- @return nil
-verFrame:SetScript('OnUpdate', function()
+local function onVersionUpdate()
+  if not VC.isEnabled() then return end
   if (this.tick or 1) > GetTime() then return else this.tick = GetTime() + 1 end
   if VC.joinAt and GetTime() >= VC.joinAt then
     local id = getChannelIdByName(VC.channelName)
@@ -164,7 +191,6 @@ verFrame:SetScript('OnUpdate', function()
   if VC.shouldPublish() then
     if VC.publishVersion() then
       VC.nextPublishAt = nil
-      this:SetScript('OnUpdate', nil)
     else
       -- Channel not reachable yet (not joined / no slot): retry a bounded
       -- number of times, then stop publishing so the 1s ticker goes quiet.
@@ -176,4 +202,7 @@ verFrame:SetScript('OnUpdate', function()
       end
     end
   end
-end)
+end
+
+verFrame:SetScript('OnEvent', onVersionEvent)
+verFrame:SetScript('OnUpdate', onVersionUpdate)
